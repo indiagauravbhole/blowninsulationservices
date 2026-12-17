@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\HrComplianceController;
 use App\Http\Controllers\InvoicePrintController;
 use App\Http\Controllers\MusterSheetController;
 use Illuminate\Support\Facades\Route;
@@ -31,5 +32,11 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/muster-sheet/export', [MusterSheetController::class, 'export'])
         ->name('muster-sheet.export');
+
+    Route::get('/hr-compliance/export', [HrComplianceController::class, 'export'])
+        ->name('hr-compliance.export');
+
+    Route::get('/hr-compliance/print', [HrComplianceController::class, 'print'])
+        ->name('hr-compliance.print');
 
 });

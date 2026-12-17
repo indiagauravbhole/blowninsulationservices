@@ -105,6 +105,9 @@ class RoleResource extends Resource
             'Ledger Transactions' => [
                 'view_any_ledger_transaction', 'view_ledger_transaction', 'create_ledger_transaction', 'update_ledger_transaction', 'delete_ledger_transaction',
             ],
+            'HR Compliance' => [
+                'view_any_hr_compliance', 'export_hr_compliance', 'manage_hr_compliance_filings',
+            ],
         ];
     }
 

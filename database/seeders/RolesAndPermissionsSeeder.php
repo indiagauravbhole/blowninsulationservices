@@ -46,7 +46,8 @@ class RolesAndPermissionsSeeder extends Seeder
             $permissionGroups['Compliance Documents'],
             $permissionGroups['Compliance Checklists'],
             $permissionGroups['Vendors'],
-            $permissionGroups['Ledger Transactions']
+            $permissionGroups['Ledger Transactions'],
+            $permissionGroups['HR Compliance']
         ));
 
         // ── hr: HR & Employee modules + specific read-only  ───────────────
@@ -57,6 +58,7 @@ class RolesAndPermissionsSeeder extends Seeder
             $permissionGroups['HR / Employees'],
             $permissionGroups['Attendance'],
             $permissionGroups['Ledger Transactions'],
+            $permissionGroups['HR Compliance'],
             
             // Legacy Specific read-only access (If needed behind the scenes)
             [
