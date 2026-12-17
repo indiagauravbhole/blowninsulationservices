@@ -10,8 +10,8 @@ class SuperAdminSeeder extends Seeder
 {
     public function run(): void
     {
-        $email = env('SUPERADMIN_EMAIL', 'superadmin@example.com');
-        $password = env('SUPERADMIN_PASSWORD', 'password');
+        $email = env('SUPERADMIN_EMAIL') ?: 'superadmin@example.com';
+        $password = env('SUPERADMIN_PASSWORD') ?: 'password';
 
         $user = User::firstOrCreate(
             ['email' => $email],
