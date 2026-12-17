@@ -2,103 +2,59 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AttendanceRecord;
-use App\Models\Contract;
+use App\Services\MusterSheetExcelExporter;
+use App\Services\MusterSheetService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 
 class MusterSheetController extends Controller
 {
-    public function print(Request $request)
+    public function print(Request $request, MusterSheetService $service)
     {
-        // 1. Validate inputs
-        $request->validate([
+        abort_unless(
+            Auth::check() && Auth::user()->can('view_any_attendance'),
+            403,
+            'You are not authorised to view the muster sheet.'
+        );
+
+        $validated = $request->validate([
             'contract_id' => 'required|integer|exists:contracts,id',
             'month'       => 'required|integer|min:1|max:12',
-            'year'        => 'required|integer',
+            'year'        => 'required|integer|min:2020|max:2100',
         ]);
 
-        $contractId = (int) $request->contract_id;
-        $month      = (int) $request->month;
-        $year       = (int) $request->year;
+        $payload = $service->build(
+            (int) $validated['contract_id'],
+            (int) $validated['month'],
+            (int) $validated['year'],
+        );
 
-        // 2. Setup date variables
-        $startOfMonth   = Carbon::create($year, $month, 1);
-        $daysInMonth    = $startOfMonth->daysInMonth;
-        $monthYearLabel = $startOfMonth->format('F Y');
-        
-        $contract       = Contract::with('vendor')->findOrFail($contractId);
-        $contractLabel  = "{$contract->work_order_code} – {$contract->contract_title}";
+        return view('print.muster-sheet', $payload);
+    }
 
-        // 3. Fetch Records
-        $records = AttendanceRecord::with('employee')
-            ->where('contract_id', $contractId)
-            ->whereMonth('date', $month)
-            ->whereYear('date', $year)
-            ->get();
+    public function export(
+        Request $request,
+        MusterSheetService $service,
+        MusterSheetExcelExporter $exporter,
+    ) {
+        abort_unless(
+            Auth::check() && Auth::user()->can('view_any_attendance'),
+            403,
+            'You are not authorised to export the muster sheet.'
+        );
 
-        $grouped = $records->groupBy('employee_id');
+        $validated = $request->validate([
+            'contract_id' => 'required|integer|exists:contracts,id',
+            'month'       => 'required|integer|min:1|max:12',
+            'year'        => 'required|integer|min:2020|max:2100',
+        ]);
 
-        // 4. Build Employee Rows
-        $musterData = $grouped
-            ->map(function ($empRecords) use ($daysInMonth) {
-                $employee = $empRecords->first()->employee;
+        $payload = $service->build(
+            (int) $validated['contract_id'],
+            (int) $validated['month'],
+            (int) $validated['year'],
+        );
 
-                if (! $employee) {
-                    return null;
-                }
-
-                $byDay = $empRecords->keyBy(fn ($r) => (int) $r->date->day);
-                $days = [];
-
-                for ($d = 1; $d <= $daysInMonth; $d++) {
-                    $rec      = $byDay->get($d);
-                    $present  = $rec !== null && ($rec->status?->isPresent() ?? false);
-
-                    $days[$d] = [
-                        'short'      => $rec?->status?->shortCode() ?? '',
-                        'ot'         => (float) ($rec?->overtime_hours ?? 0),
-                        'is_present' => $present,
-                    ];
-                }
-
-                return [
-                    'name'          => $employee->full_name,
-                    'father_name'   => $employee->guardian_name ?? '—',
-                    'designation'   => $employee->designation   ?? '—',
-                    'days'          => $days,
-                    'total_present' => $empRecords->filter(fn ($r) => $r->status?->isPresent())->count(),
-                    'total_ot'      => (float) $empRecords->sum('overtime_hours'),
-                ];
-            })
-            ->filter()
-            ->sortBy('name')
-            ->values()
-            ->toArray();
-
-        // 5. Daily Summary
-        $dailySummary = [];
-        for ($d = 1; $d <= $daysInMonth; $d++) {
-            $dailySummary[$d] = [
-                'present' => collect($musterData)->filter(fn ($row) => $row['days'][$d]['is_present'])->count(),
-            ];
-        }
-
-        $aggregatePresentDays = (int) collect($musterData)->sum('total_present');
-        $aggregateOtHours     = (float) collect($musterData)->sum('total_ot');
-
-        // 6. Return Print View
-        return view('print.muster-sheet', compact(
-            'contract',
-            'contractLabel',
-            'monthYearLabel',
-            'daysInMonth',
-            'musterData',
-            'dailySummary',
-            'aggregatePresentDays',
-            'aggregateOtHours',
-            'month',
-            'year'
-        ));
+        return $exporter->download($payload);
     }
 }

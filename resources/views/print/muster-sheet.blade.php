@@ -89,12 +89,17 @@
 
     <div class="header">
         <div>
-            <h1>{{ $contractLabel }}</h1>
+            <h1>{{ strtoupper($companyName ?? 'BLOWN INSULATION SERVICES PVT LTD') }}</h1>
             <p>Muster Sheet &mdash; {{ $monthYearLabel }}</p>
+            <div style="font-size: 10px; margin-top: 3px;">
+                <strong>Transaction / Job ID:</strong> {{ $transactionId ?? '—' }} &nbsp;|&nbsp;
+                <strong>Establishment:</strong> {{ $establishmentName ?? '—' }} &nbsp;|&nbsp;
+                <strong>Work Order:</strong> {{ $contractLabel }}
+            </div>
         </div>
         <div class="summary-stats">
             <strong>Total Employees:</strong> {{ count($musterData) }} &nbsp;|&nbsp;
-            <strong>Total Present Days:</strong> {{ $aggregatePresentDays }} &nbsp;|&nbsp;
+            <strong>Total Working Days:</strong> {{ \App\Services\MusterSheetService::formatDayCount((float) $aggregatePresentDays) }} &nbsp;|&nbsp;
             <strong>Total OT Hours:</strong> {{ $aggregateOtHours ?: '—' }}
         </div>
     </div>
@@ -106,17 +111,18 @@
             <thead>
                 <tr>
                     <th class="col-sno">#</th>
+                    <th style="width: 55px;">Reg. Code</th>
                     <th class="col-name">Name / Father</th>
                     <th class="col-designation">Designation</th>
-                    
+
                     @for ($d = 1; $d <= $daysInMonth; $d++)
                         @php
                             $isWeekend = \Illuminate\Support\Carbon::create($year, $month, $d)->isWeekend();
                         @endphp
                         <th class="col-day {{ $isWeekend ? 'weekend' : '' }}">{{ $d }}</th>
                     @endfor
-                    
-                    <th class="col-total">Pres.</th>
+
+                    <th class="col-total">Work Days</th>
                     <th class="col-total">OT h</th>
                 </tr>
             </thead>
@@ -125,12 +131,16 @@
                     <!-- Main Attendance Row -->
                     <tr>
                         <td rowspan="2">{{ $i + 1 }}</td>
+                        <td rowspan="2">{{ $row['employee_code'] ?? '—' }}</td>
                         <td rowspan="2" class="col-name">
                             <span class="name-cell">{{ $row['name'] }}</span>
                             <span class="father-cell">S/o {{ $row['father_name'] }}</span>
+                            @if (! empty($row['exit_remark']))
+                                <span class="father-cell" style="color: #b91c1c; font-weight: bold;">{{ $row['exit_remark'] }}</span>
+                            @endif
                         </td>
                         <td rowspan="2" class="col-designation">{{ $row['designation'] }}</td>
-                        
+
                         @for ($d = 1; $d <= $daysInMonth; $d++)
                             @php
                                 $isWeekend = \Illuminate\Support\Carbon::create($year, $month, $d)->isWeekend();
@@ -139,15 +149,15 @@
                                 {{ $row['days'][$d]['short'] }}
                             </td>
                         @endfor
-                        
-                        <td rowspan="2"><strong>{{ $row['total_present'] }}</strong></td>
+
+                        <td rowspan="2"><strong>{{ \App\Services\MusterSheetService::formatDayCount((float) $row['total_present']) }}</strong></td>
                         <td rowspan="2">{{ $row['total_ot'] > 0 ? number_format($row['total_ot'], 1) : '—' }}</td>
                     </tr>
                     <!-- OT Sub Row -->
                     <tr class="ot-row">
                         @for ($d = 1; $d <= $daysInMonth; $d++)
-                            @php 
-                                $ot = $row['days'][$d]['ot']; 
+                            @php
+                                $ot = $row['days'][$d]['ot'];
                                 $isWeekend = \Illuminate\Support\Carbon::create($year, $month, $d)->isWeekend();
                             @endphp
                             <td class="{{ $isWeekend ? 'weekend' : '' }}">
@@ -159,12 +169,12 @@
 
                 <!-- Summary Row -->
                 <tr class="summary-row">
-                    <td colspan="3" style="text-align: right; padding-right: 10px;">Total Present per Day:</td>
+                    <td colspan="4" style="text-align: right; padding-right: 10px;">Total Working Days per Day:</td>
                     @for ($d = 1; $d <= $daysInMonth; $d++)
-                        @php $count = $dailySummary[$d]['present'] ?? 0; @endphp
-                        <td>{{ $count > 0 ? $count : '' }}</td>
+                        @php $count = (float) ($dailySummary[$d]['present'] ?? 0); @endphp
+                        <td>{{ $count > 0 ? \App\Services\MusterSheetService::formatDayCount($count) : '' }}</td>
                     @endfor
-                    <td colspan="2" style="text-align: center;">{{ $aggregatePresentDays }}</td>
+                    <td colspan="2" style="text-align: center;">{{ \App\Services\MusterSheetService::formatDayCount((float) $aggregatePresentDays) }}</td>
                 </tr>
             </tbody>
         </table>
@@ -174,7 +184,7 @@
             <strong>Legend:</strong>
             <div class="legend-items">
                 @foreach (\App\Enums\AttendanceStatus::cases() as $s)
-                    <span><strong>{{ $s->shortCode() }}</strong> = {{ $s->value }}</span>
+                    <span><strong>{{ $s->shortCode() }}</strong> = {{ $s->getLabel() }}</span>
                 @endforeach
                 <span style="color: #666; font-style: italic;">(Sub-row shows OT hours)</span>
             </div>

@@ -476,19 +476,38 @@
     <div class="ms-title-row">
         <div>
             <h2 class="ms-title">{{ $this->contractLabel }}</h2>
-            <p class="ms-subtitle">Muster Sheet &mdash; {{ $this->monthYearLabel }}</p>
+            <p class="ms-subtitle">
+                Muster Sheet &mdash; {{ $this->monthYearLabel }}
+                @if ($this->transactionId)
+                    &nbsp;&middot;&nbsp; <strong>Txn / Job ID:</strong> {{ $this->transactionId }}
+                @endif
+                @if ($this->establishmentName)
+                    &nbsp;&middot;&nbsp; <strong>Establishment:</strong> {{ $this->establishmentName }}
+                @endif
+            </p>
         </div>
 
         @if (count($this->musterData) > 0)
-            <x-filament::button
-                tag="a"
-                href="{{ $this->getPrintUrl() }}"
-                target="_blank"
-                icon="heroicon-m-printer"
-                color="gray"
-            >
-                Print / Export
-            </x-filament::button>
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                <x-filament::button
+                    tag="a"
+                    href="{{ $this->getExportUrl() }}"
+                    icon="heroicon-m-arrow-down-tray"
+                    color="success"
+                >
+                    Export Excel (.xlsx)
+                </x-filament::button>
+
+                <x-filament::button
+                    tag="a"
+                    href="{{ $this->getPrintUrl() }}"
+                    target="_blank"
+                    icon="heroicon-m-printer"
+                    color="gray"
+                >
+                    Print View
+                </x-filament::button>
+            </div>
         @endif
     </div>
 
@@ -507,8 +526,8 @@
         </div>
 
         <div class="ms-stat-card">
-            <p class="ms-stat-label">Total Present Days</p>
-            <p class="ms-stat-value ms-stat-value--green">{{ $this->getAggregatePresentDays() }}</p>
+            <p class="ms-stat-label">Total Working Days</p>
+            <p class="ms-stat-value ms-stat-value--green">{{ $this->formatDayCount($this->getAggregatePresentDays()) }}</p>
         </div>
 
         <div class="ms-stat-card">
@@ -545,13 +564,14 @@
      MUSTER TABLE
      ════════════════════════════════════════════════════════════════════════ --}}
 <div class="ms-table-wrap">
-<table class="ms-table" style="min-width: {{ 220 + ($this->daysInMonth * 30) + 80 }}px">
+<table class="ms-table" style="min-width: {{ 300 + ($this->daysInMonth * 30) + 120 }}px">
 
     {{-- ── THEAD ──────────────────────────────────────────────────────────── --}}
     <thead>
         <tr>
 
             <th class="ms-th-num ms-th-primary">#</th>
+            <th class="ms-th-desig ms-th-primary">Reg. Code</th>
             <th class="ms-th-name ms-th-primary">Name / Father</th>
             <th class="ms-th-desig ms-th-primary">Designation</th>
 
@@ -573,7 +593,7 @@
                 </th>
             @endfor
 
-            <th class="ms-th-pres ms-th-primary">Pres.</th>
+            <th class="ms-th-pres ms-th-primary">Work Days</th>
             <th class="ms-th-ot   ms-th-primary">OT h</th>
 
         </tr>
@@ -597,10 +617,16 @@
             {{-- Serial (sticky) --}}
             <td class="ms-td-num {{ $tdNumBg }}" rowspan="2">{{ $i + 1 }}</td>
 
-            {{-- Name + father --}}
+            {{-- Employee Register Code --}}
+            <td class="ms-td-desig" rowspan="2">{{ $row['employee_code'] }}</td>
+
+            {{-- Name + father + exit indicator --}}
             <td class="ms-td-name" rowspan="2">
                 {{ $row['name'] }}
                 <span class="ms-td-name__father">S/o {{ $row['father_name'] }}</span>
+                @if (! empty($row['exit_remark']))
+                    <span class="ms-td-name__father" style="color: #dc2626; font-weight: 600;">{{ $row['exit_remark'] }}</span>
+                @endif
             </td>
 
             {{-- Designation --}}
@@ -631,7 +657,7 @@
             @endfor
 
             {{-- Total present --}}
-            <td class="ms-td-total-pres" rowspan="2">{{ $row['total_present'] }}</td>
+            <td class="ms-td-total-pres" rowspan="2">{{ $this->formatDayCount((float) $row['total_present']) }}</td>
 
             {{-- Total OT --}}
             <td class="ms-td-total-ot" rowspan="2">
@@ -654,15 +680,15 @@
 
         {{-- ── Daily summary row ──────────────────────────────────────── --}}
         <tr class="ms-tr-summary">
-            <td class="ms-td-summary-label" colspan="3">Present / day</td>
+            <td class="ms-td-summary-label" colspan="4">Working days / day</td>
             @for ($d = 1; $d <= $this->daysInMonth; $d++)
-                @php $count = $this->dailySummary[$d]['present'] ?? 0; @endphp
+                @php $count = (float) ($this->dailySummary[$d]['present'] ?? 0); @endphp
                 <td class="ms-td-summary-day {{ $count > 0 ? 'ms-td-summary-day--has-count' : 'ms-td-summary-day--zero' }}">
-                    {{ $count > 0 ? $count : '' }}
+                    {{ $count > 0 ? $this->formatDayCount($count) : '' }}
                 </td>
             @endfor
             <td class="ms-td-summary-total" colspan="2">
-                {{ $this->getAggregatePresentDays() }}
+                {{ $this->formatDayCount($this->getAggregatePresentDays()) }}
             </td>
         </tr>
 
@@ -679,7 +705,7 @@
     <div class="ms-legend__items">
         @foreach (\App\Enums\AttendanceStatus::cases() as $s)
             <span class="ms-legend__item">
-                <strong>{{ $s->shortCode() }}</strong>&nbsp;=&nbsp;{{ $s->value }}
+                <strong>{{ $s->shortCode() }}</strong>&nbsp;=&nbsp;{{ $s->getLabel() }}
             </span>
         @endforeach
         <span class="ms-legend__note">

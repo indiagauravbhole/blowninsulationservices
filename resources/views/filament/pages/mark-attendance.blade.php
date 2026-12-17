@@ -447,7 +447,7 @@
             <div class="ma-legend">
                 @foreach (\App\Enums\AttendanceStatus::cases() as $s)
                     <span>
-                        <strong>{{ $s->shortCode() }}</strong> = {{ $s->value }}
+                        <strong>{{ $s->shortCode() }}</strong> = {{ $s->getLabel() }}
                     </span>
                 @endforeach
                 <span class="ma-legend-note">OT Hours are only saved for "Present with Overtime" status.</span>

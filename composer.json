@@ -11,6 +11,7 @@
         "laravel/framework": "^10.0",
         "laravel/sanctum": "^3.2",
         "laravel/tinker": "^2.8",
+        "phpoffice/phpspreadsheet": "^5.13",
         "spatie/laravel-permission": "^6.25"
     },
     "require-dev": {

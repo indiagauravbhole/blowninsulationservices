@@ -27,6 +27,9 @@ Route::middleware(['auth'])->group(function () {
     )->name('invoices.print');
 
     Route::get('/muster-sheet/print', [MusterSheetController::class, 'print'])
-    ->name('muster-sheet.print');
+        ->name('muster-sheet.print');
+
+    Route::get('/muster-sheet/export', [MusterSheetController::class, 'export'])
+        ->name('muster-sheet.export');
 
 });
