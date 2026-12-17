@@ -167,15 +167,15 @@
     </tr>
     <tr>
         <td><b>Vendor Name</b></td>
-        <td>{{ $contract->vendor_name }}</td>
+        <td>{{ $contract?->vendor?->name ?? '—' }}</td>
         <td><b>Vendor GST No.</b></td>
-        <td>{{ $contract->vendor_gst_no ?? '—' }}</td>
+        <td>{{ $contract?->vendor?->gst_no ?? '—' }}</td>
     </tr>
     <tr>
         <td><b>Client / Principal Employer</b></td>
-        <td>{{ $contract->client_name }}</td>
+        <td>{{ $contract?->client?->name ?? '—' }}</td>
         <td><b>Client GST No.</b></td>
-        <td>{{ $contract->client_gst_no ?? '—' }}</td>
+        <td>{{ $contract?->client?->gst_no ?? '—' }}</td>
     </tr>
 
     {{-- Billing Period --}}
@@ -380,16 +380,16 @@
 {{-- ══════════════════════════════════════════════════════════════════
      SECTION 4 — VENDOR & CLIENT ADDRESS
 ══════════════════════════════════════════════════════════════════ --}}
-@if($contract->vendor_address || $contract->client_address)
+@if($contract?->vendor?->address || $contract?->client?->address)
     <table class="info">
         <tr>
             <th colspan="4">ADDRESS DETAILS</th>
         </tr>
         <tr>
             <td width="15%"><b>Vendor Address</b></td>
-            <td width="35%">{{ $contract->vendor_address ?? '—' }}</td>
+            <td width="35%">{{ $contract?->vendor?->address ?? '—' }}</td>
             <td width="15%"><b>Client Address</b></td>
-            <td width="35%">{{ $contract->client_address ?? '—' }}</td>
+            <td width="35%">{{ $contract?->client?->address ?? '—' }}</td>
         </tr>
     </table>
 @endif

@@ -182,7 +182,7 @@ class ContractAttachmentsRelationManager extends RelationManager
                     ->action(function (ContractAttachment $record): void {
                         $record->update([
                             'status' => 'Verified',
-                            'verified_by' => auth()->user()->name,
+                            'verified_by' => auth()->user()?->name,
                             'verified_at' => now(),
                         ]);
                         Notification::make()->success()->title('Attachment verified.')->send();
@@ -203,7 +203,7 @@ class ContractAttachmentsRelationManager extends RelationManager
                     ->action(function (ContractAttachment $record, array $data): void {
                         $record->update([
                             'status' => 'Discrepancy',
-                            'verified_by' => auth()->user()->name,
+                            'verified_by' => auth()->user()?->name,
                             'verified_at' => now(),
                             'remarks' => $data['remarks'],
                         ]);

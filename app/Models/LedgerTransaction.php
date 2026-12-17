@@ -23,6 +23,12 @@ class LedgerTransaction extends Model
         'created_by',
     ];
 
+    protected $casts = [
+        'transaction_date' => 'date',
+        'amount'           => 'decimal:2',
+        'balance'          => 'decimal:2',
+    ];
+
     /*
     |--------------------------------------------------------------------------
     | Relationships
@@ -52,46 +58,61 @@ class LedgerTransaction extends Model
 
     protected static function booted()
     {
-        static::creating(function ($transaction) {
-
-            /*
-            |--------------------------------------------------------------------------
-            | Running Balance Logic
-            |--------------------------------------------------------------------------
-            |
-            | Debit  = Money Given / Expense
-            | Credit = Money Received / Settlement
-            |
-            */
-
-            $lastBalance = self::where(
-                'employee_id',
-                $transaction->employee_id
-            )
-            ->latest('id')
-            ->value('balance') ?? 0;
-
-            if ($transaction->type === 'debit') {
-
-                $transaction->balance =
-                    $lastBalance + $transaction->amount;
-
-            } else {
-
-                $transaction->balance =
-                    $lastBalance - $transaction->amount;
+        static::creating(function (self $transaction) {
+            if ($transaction->balance === null) {
+                $transaction->balance = 0;
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | Auto Created By
-            |--------------------------------------------------------------------------
-            */
-
-            if (auth()->check()) {
+            if (auth()->check() && empty($transaction->created_by)) {
                 $transaction->created_by = auth()->id();
             }
         });
+
+        static::saved(function (self $transaction) {
+            $originalEmployeeId = $transaction->getOriginal('employee_id');
+
+            if ($originalEmployeeId && (int) $originalEmployeeId !== (int) $transaction->employee_id) {
+                self::recalculateBalancesForEmployee((int) $originalEmployeeId);
+            }
+
+            if ($transaction->employee_id) {
+                self::recalculateBalancesForEmployee((int) $transaction->employee_id);
+                $transaction->refresh();
+            }
+        });
+
+        static::deleted(function (self $transaction) {
+            if ($transaction->employee_id) {
+                self::recalculateBalancesForEmployee((int) $transaction->employee_id);
+            }
+        });
+    }
+
+    /**
+     * Recalculate running balances chronologically for a single employee.
+     * Debit  = Money Given / Expense (increases balance owed/advanced)
+     * Credit = Money Received / Settlement (decreases balance)
+     */
+    public static function recalculateBalancesForEmployee(int $employeeId): void
+    {
+        $running = 0.0;
+
+        $transactions = self::query()
+            ->where('employee_id', $employeeId)
+            ->orderBy('transaction_date')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($transactions as $txn) {
+            $amount = (float) $txn->amount;
+            $running = $txn->type === 'debit'
+                ? round($running + $amount, 2)
+                : round($running - $amount, 2);
+
+            if ((float) $txn->balance !== $running) {
+                $txn->updateQuietly(['balance' => $running]);
+            }
+        }
     }
 
     /*

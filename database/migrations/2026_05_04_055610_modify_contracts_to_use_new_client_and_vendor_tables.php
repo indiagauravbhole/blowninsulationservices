@@ -16,7 +16,9 @@ return new class extends Migration {
             $table->unsignedBigInteger('client_id')
                 ->nullable()
                 ->after('vendor_id');
+        });
 
+        Schema::table('contracts', function (Blueprint $table) {
             // Drop the old inlined columns (now live on vendors/clients tables)
             $table->dropColumn([
                 'vendor_name',

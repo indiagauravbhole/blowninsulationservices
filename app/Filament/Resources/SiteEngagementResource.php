@@ -28,7 +28,7 @@ class SiteEngagementResource extends Resource
 
     // ── Permissions ────────────────────────────────────────────────────────
 
-    public static function canViewAny(): bool  { return auth()->user()->can('view_any_employee'); }
+    public static function canViewAny(): bool  { return auth()->user()?->can('view_any_employee') ?? false; }
     public static function canCreate(): bool   { return false; } // employees are created in EmployeeResource
     public static function canEdit($r): bool   { return false; }
     public static function canDelete($r): bool { return false; }

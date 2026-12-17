@@ -24,19 +24,19 @@ class InvoiceResource extends Resource
     // ── Permissions ────────────────────────────────────────────────────────
     public static function canViewAny(): bool
     {
-        return auth()->user()->can('view_any_invoice');
+        return auth()->user()?->can('view_any_invoice') ?? false;
     }
     public static function canCreate(): bool
     {
-        return auth()->user()->can('create_invoice');
+        return auth()->user()?->can('create_invoice') ?? false;
     }
     public static function canEdit($r): bool
     {
-        return auth()->user()->can('update_invoice') && $r->isEditable();
+        return (auth()->user()?->can('update_invoice') ?? false) && $r->isEditable();
     }
     public static function canDelete($r): bool
     {
-        return auth()->user()->can('delete_invoice') && $r->status === 'Submitted';
+        return (auth()->user()?->can('delete_invoice') ?? false) && $r->status === 'Submitted';
     }
 
     // ── Form ───────────────────────────────────────────────────────────────
@@ -127,7 +127,7 @@ class InvoiceResource extends Resource
                     ->searchable()
                     ->sortable(),
 
-                Tables\Columns\TextColumn::make('contract.vendor_name')
+                Tables\Columns\TextColumn::make('contract.vendor.name')
                     ->label('Vendor')
                     ->searchable()
                     ->sortable(),

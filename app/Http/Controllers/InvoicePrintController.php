@@ -29,7 +29,8 @@ class InvoicePrintController extends Controller
 
         // Eager-load everything we need in one query
         $invoice->loadMissing([
-            'contract',
+            'contract.vendor',
+            'contract.client',
             'complianceDocuments',
             'complianceChecklists',
         ]);

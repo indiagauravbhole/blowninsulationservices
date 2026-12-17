@@ -272,7 +272,7 @@ class ContractResource extends Resource
     // ── Mutate before save ─────────────────────────────────────────────────
     public static function mutateFormDataBeforeCreate(array $data): array
     {
-        $data['created_by'] = auth()->user()->name;
+        $data['created_by'] = auth()->user()?->name;
         return $data;
     }
 }

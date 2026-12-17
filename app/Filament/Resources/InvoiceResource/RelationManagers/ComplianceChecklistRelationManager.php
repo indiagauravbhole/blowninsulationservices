@@ -231,7 +231,7 @@ class ComplianceChecklistRelationManager extends RelationManager
                     ->fillForm(fn() => $this->buildFillData())
                     ->action(function (array $data): void {
                         $invoice = $this->ownerRecord;
-                        $updatedBy = auth()->user()->name;
+                        $updatedBy = auth()->user()?->name;
                         $now = now();
 
                         foreach ($data['items'] as $key => $values) {
@@ -328,7 +328,7 @@ class ComplianceChecklistRelationManager extends RelationManager
                     ->action(function (InvoiceComplianceChecklist $record, array $data): void {
                         $record->update([
                             ...$data,
-                            'updated_by' => auth()->user()->name,
+                            'updated_by' => auth()->user()?->name,
                         ]);
                         Notification::make()->success()->title('Check point updated.')->send();
                     }),

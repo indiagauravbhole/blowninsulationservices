@@ -130,8 +130,20 @@ class AttendanceResource extends Resource
 
                 Tables\Columns\TextColumn::make('employee.full_name')
                     ->label('Employee')
-                    ->searchable(['first_name', 'last_name'])
-                    ->sortable(),
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        return $query->whereHas('employee', function (Builder $q) use ($search) {
+                            $q->where('first_name', 'like', "%{$search}%")
+                                ->orWhere('last_name', 'like', "%{$search}%");
+                        });
+                    })
+                    ->sortable(query: function (Builder $query, string $direction): Builder {
+                        return $query->orderBy(
+                            Employee::select('first_name')
+                                ->whereColumn('employees.id', 'attendance_records.employee_id')
+                                ->limit(1),
+                            $direction
+                        );
+                    }),
 
                 Tables\Columns\TextColumn::make('employee.designation')
                     ->label('Designation')

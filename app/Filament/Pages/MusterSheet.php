@@ -25,7 +25,7 @@ class MusterSheet extends Page implements HasForms
     // ── Permissions ────────────────────────────────────────────────────────
     public static function canAccess(): bool
     {
-        return auth()->user()->can('view_any_attendance');
+        return auth()->user()?->can('view_any_attendance') ?? false;
     }
     
     // ── Livewire state ────────────────────────────────────────────────────────

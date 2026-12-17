@@ -43,7 +43,7 @@ class UserResource extends Resource
     public static function canEdit($record): bool
     {
         // Prevent editing your own role/status to avoid accidental lockout
-        if ($record->id === auth()->id() && !auth()->user()->isSuperAdmin()) {
+        if ($record->id === auth()->id() && ! (auth()->user()?->isSuperAdmin() ?? false)) {
             return false;
         }
         return auth()->user()?->can('update_user') ?? false;

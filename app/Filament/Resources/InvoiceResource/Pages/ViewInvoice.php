@@ -46,7 +46,7 @@ class ViewInvoice extends ViewRecord
 
                     $invoice->update([
                         'status' => 'Approved',
-                        'approved_by' => auth()->user()->name,
+                        'approved_by' => auth()->user()?->name,
                         'approved_on' => now()->toDateString(),
                     ]);
 
@@ -68,7 +68,7 @@ class ViewInvoice extends ViewRecord
                 ->action(function (): void {
                     $this->record->update([
                         'status' => 'Paid',
-                        'paid_by' => auth()->user()->name,
+                        'paid_by' => auth()->user()?->name,
                         'paid_on' => now()->toDateString(),
                     ]);
 

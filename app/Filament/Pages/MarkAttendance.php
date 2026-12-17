@@ -27,7 +27,7 @@ class MarkAttendance extends Page implements HasForms
     // ── Permissions ────────────────────────────────────────────────────────
     public static function canAccess(): bool
     {
-        return auth()->user()->can('view_any_attendance');
+        return auth()->user()?->can('view_any_attendance') ?? false;
     }
 
 
@@ -51,7 +51,7 @@ class MarkAttendance extends Page implements HasForms
 
     public function mount(): void
     {
-        if (! auth()->user()->can('view_any_attendance')) {
+        if (! (auth()->user()?->can('view_any_attendance') ?? false)) {
             abort(403);
         }
 

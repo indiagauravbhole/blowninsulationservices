@@ -102,6 +102,9 @@ class RoleResource extends Resource
             'Vendors' => [
                 'view_any_vendor', 'view_vendor', 'create_vendor', 'update_vendor', 'delete_vendor',
             ],
+            'Ledger Transactions' => [
+                'view_any_ledger_transaction', 'view_ledger_transaction', 'create_ledger_transaction', 'update_ledger_transaction', 'delete_ledger_transaction',
+            ],
         ];
     }
 

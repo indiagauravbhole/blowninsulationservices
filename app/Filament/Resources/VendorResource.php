@@ -26,22 +26,32 @@ class VendorResource extends Resource
     // ── Permissions ────────────────────────────────────────────────────────
     public static function canViewAny(): bool
     {
-        return auth()->user()->can('view_any_vendor');
+        return auth()->user()?->can('view_any_vendor') ?? false;
+    }
+
+    public static function canView($record): bool
+    {
+        return auth()->user()?->can('view_vendor') ?? false;
     }
 
     public static function canCreate(): bool
     {
-        return auth()->user()->can('create_vendor');
+        return auth()->user()?->can('create_vendor') ?? false;
     }
 
     public static function canEdit($record): bool
     {
-        return auth()->user()->can('update_vendor');
+        return auth()->user()?->can('update_vendor') ?? false;
     }
 
     public static function canDelete($record): bool
     {
-        return auth()->user()->can('delete_vendor');
+        return auth()->user()?->can('delete_vendor') ?? false;
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return auth()->user()?->can('delete_vendor') ?? false;
     }
 
     public static function form(Form $form): Form

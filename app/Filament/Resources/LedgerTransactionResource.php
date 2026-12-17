@@ -27,6 +27,37 @@ class LedgerTransactionResource extends Resource
 
     protected static ?int $navigationSort = 2;
 
+    // ── Permissions ────────────────────────────────────────────────────────
+    public static function canViewAny(): bool
+    {
+        return auth()->user()?->can('view_any_ledger_transaction') ?? false;
+    }
+
+    public static function canView($record): bool
+    {
+        return auth()->user()?->can('view_ledger_transaction') ?? false;
+    }
+
+    public static function canCreate(): bool
+    {
+        return auth()->user()?->can('create_ledger_transaction') ?? false;
+    }
+
+    public static function canEdit($record): bool
+    {
+        return auth()->user()?->can('update_ledger_transaction') ?? false;
+    }
+
+    public static function canDelete($record): bool
+    {
+        return auth()->user()?->can('delete_ledger_transaction') ?? false;
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return auth()->user()?->can('delete_ledger_transaction') ?? false;
+    }
+
     public static function form(Form $form): Form
     {
         return $form
@@ -38,7 +69,8 @@ class LedgerTransactionResource extends Resource
                 Forms\Components\Select::make('employee_id')
                     ->label('Employee')
                     ->relationship('employee', 'first_name')
-                    ->searchable()
+                    ->getOptionLabelFromRecordUsing(fn ($record) => $record->full_name)
+                    ->searchable(['first_name', 'last_name'])
                     ->preload()
                     ->live()
                     ->required()
@@ -150,8 +182,20 @@ class LedgerTransactionResource extends Resource
 
                 Tables\Columns\TextColumn::make('employee.full_name')
                     ->label('Employee')
-                    ->searchable()
-                    ->sortable(),
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        return $query->whereHas('employee', function (Builder $q) use ($search) {
+                            $q->where('first_name', 'like', "%{$search}%")
+                                ->orWhere('last_name', 'like', "%{$search}%");
+                        });
+                    })
+                    ->sortable(query: function (Builder $query, string $direction): Builder {
+                        return $query->orderBy(
+                            \App\Models\Employee::select('first_name')
+                                ->whereColumn('employees.id', 'ledger_transactions.employee_id')
+                                ->limit(1),
+                            $direction
+                        );
+                    }),
 
                 Tables\Columns\TextColumn::make('contract.contract_title')
                     ->label('Contract')
