@@ -13,12 +13,14 @@ class Admin extends Model
     protected $fillable = [
         // General Information
         'admin_name',
+        'request_status',
         'register_office',
         'office',
         'contact_no',
         'email',
         'gst_registration_no',
         'gst_state',
+        'gst_address_details',
 
         // Permanent Address
         'country',
@@ -35,38 +37,45 @@ class Admin extends Model
         'bank_name',
         'bank_micr',
 
-        // Statutory Attachments
+        // Statutory Attachments & Registration Numbers
         'doc_moa',
         'doc_moa_mode',
         'doc_moa_text',
-        
+        'moa_number',
+
         'doc_incorporation',
         'doc_incorporation_mode',
         'doc_incorporation_text',
-        
+        'incorporation_number',
+
         'doc_pan_card',
         'doc_pan_card_mode',
         'doc_pan_card_text',
-        
+        'pan_number',
+
         'doc_pf_registration',
         'doc_pf_registration_mode',
         'doc_pf_registration_text',
-        
+        'pf_registration_number',
+
         'doc_esic_registration',
         'doc_esic_registration_mode',
         'doc_esic_registration_text',
-        
+        'esic_registration_number',
+
         'doc_gst_registration',
         'doc_gst_registration_mode',
         'doc_gst_registration_text',
-        
+
         'doc_msme_registration',
         'doc_msme_registration_mode',
         'doc_msme_registration_text',
-        
+        'msme_registration_number',
+
         'doc_iso_registration',
         'doc_iso_registration_mode',
         'doc_iso_registration_text',
+        'iso_registration_number',
     ];
 
     protected $casts = [

@@ -11,7 +11,11 @@ class Contract extends Model
     use SoftDeletes;
 
     protected $fillable = [
+        'transaction_no',
         'work_order_code',
+        'vendor_code',
+        'unit_code',
+        'unit_name',
         'contract_title',
         'nature_of_work',
         'vendor_id',          // ← FK replaces vendor_name / address / gst_no
@@ -27,6 +31,21 @@ class Contract extends Model
         'start_date' => 'date',
         'end_date' => 'date',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $contract) {
+            if (blank($contract->transaction_no) && $contract->client_id) {
+                $client = Client::find($contract->client_id);
+                if ($client) {
+                    $contract->transaction_no = $client->transaction_no ?: $client->job_no;
+                    $contract->vendor_code = $contract->vendor_code ?: $client->vendor_code;
+                    $contract->unit_code = $contract->unit_code ?: $client->unit_code;
+                    $contract->unit_name = $contract->unit_name ?: $client->unit_name;
+                }
+            }
+        });
+    }
 
     // ── Relationships ──────────────────────────────────────────────────────
 

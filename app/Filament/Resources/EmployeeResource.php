@@ -32,7 +32,7 @@ class EmployeeResource extends Resource
 
     public static function getGloballySearchableAttributes(): array
     {
-        return ['first_name', 'last_name', 'aadhaar_number', 'mobile_number'];
+        return ['employee_code', 'transaction_id', 'first_name', 'last_name', 'aadhaar_number', 'mobile_number'];
     }
 
     // 3. Tell Filament to use your Model's Accessor to display the text in the search results!
@@ -205,6 +205,20 @@ class EmployeeResource extends Resource
                     ->icon('heroicon-o-briefcase')
                     ->columns(2)
                     ->schema([
+                        Forms\Components\TextInput::make('employee_code')
+                            ->label('Employee Code (Sr. No. in Register)')
+                            ->default(fn () => Employee::generateNextEmployeeCode())
+                            ->unique(Employee::class, 'employee_code', ignoreRecord: true)
+                            ->maxLength(50)
+                            ->helperText('Auto-generated code (e.g. Blown-1) used across HR compliance registers.')
+                            ->columnSpan(1),
+
+                        Forms\Components\TextInput::make('transaction_id')
+                            ->label('Transaction ID')
+                            ->maxLength(50)
+                            ->placeholder('e.g. TXN-0001 / JOB-001')
+                            ->columnSpan(1),
+
                         Forms\Components\TextInput::make('aadhaar_number')
                             ->label('Aadhaar Number')
                             ->required()
@@ -244,6 +258,12 @@ class EmployeeResource extends Resource
                             ->helperText('Leave blank if the employee has not exited.')
                             ->columnSpan(1),
 
+                        Forms\Components\TextInput::make('reason_for_exit')
+                            ->label('Reason for Exit')
+                            ->maxLength(255)
+                            ->placeholder('e.g. Resigned, Project Completed')
+                            ->columnSpan(1),
+
                         Forms\Components\DatePicker::make('rejoined_at')
                             ->label('Date of Rejoining')
                             ->displayFormat('d/m/Y')
@@ -278,6 +298,18 @@ class EmployeeResource extends Resource
                                 'resigned' => 'Resigned',
                             ])
                             ->default('active')
+                            ->native(false)
+                            ->columnSpan(1),
+
+                        Forms\Components\Select::make('request_status')
+                            ->label('Request Status')
+                            ->options([
+                                'Pending' => 'Pending',
+                                'Approved' => 'Approved',
+                                'Rejected' => 'Rejected',
+                            ])
+                            ->default('Approved')
+                            ->required()
                             ->native(false)
                             ->columnSpan(1),
                     ]),
@@ -392,6 +424,12 @@ class EmployeeResource extends Resource
                             ->required()
                             ->rows(2)
                             ->maxLength(500)
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(function (?string $state, Get $get, Set $set) {
+                                if ($get('same_as_permanent_address')) {
+                                    $set('present_address', $state);
+                                }
+                            })
                             ->columnSpan(1),
 
                         Forms\Components\Textarea::make('present_address')
@@ -400,6 +438,16 @@ class EmployeeResource extends Resource
                             ->rows(2)
                             ->maxLength(500)
                             ->columnSpan(1),
+
+                        Forms\Components\Checkbox::make('same_as_permanent_address')
+                            ->label('Is your permanent address same as present address?')
+                            ->live()
+                            ->afterStateUpdated(function (bool $state, Get $get, Set $set) {
+                                if ($state) {
+                                    $set('present_address', $get('permanent_address'));
+                                }
+                            })
+                            ->columnSpanFull(),
 
                         Forms\Components\Select::make('country')
                             ->label('Country')
@@ -576,6 +624,18 @@ class EmployeeResource extends Resource
                             ->maxLength(17)
                             ->placeholder('17-digit ESIC number')
                             ->columnSpan(1),
+
+                        Forms\Components\TextInput::make('lwf_number')
+                            ->label('LWF / GLWF Number')
+                            ->maxLength(100)
+                            ->placeholder('Labour Welfare Fund ID (if applicable)')
+                            ->columnSpan(1),
+
+                        Forms\Components\TextInput::make('service_book_no')
+                            ->label('Service Book No.')
+                            ->maxLength(100)
+                            ->placeholder('Form A Service Book No.')
+                            ->columnSpan(1),
                     ]),
 
                 // ─────────────────────────────────────────────────────────────
@@ -678,7 +738,20 @@ class EmployeeResource extends Resource
                             ->helperText('PNG or JPG, max 2 MB.')
                             ->downloadable()
                             ->openable()
-                            ->columnSpanFull(),
+                            ->columnSpan(1),
+
+                        Forms\Components\FileUpload::make('doc_signature')
+                            ->label('Specimen Signature / Thumb Impression')
+                            ->disk('public')
+                            ->directory('employee-docs/signatures')
+                            ->image()
+                            ->acceptedFileTypes(['image/png', 'image/jpeg'])
+                            ->maxSize(2048)
+                            ->imagePreviewHeight('120')
+                            ->helperText('Used in Form A Employee Register & Wage Slips (PNG/JPG, max 2 MB).')
+                            ->downloadable()
+                            ->openable()
+                            ->columnSpan(1),
 
                         // Aadhaar Card
                         Forms\Components\Group::make()->schema([
@@ -793,6 +866,171 @@ class EmployeeResource extends Resource
                         ])->columnSpan(1),
                     ]),
 
+                // ─────────────────────────────────────────────────────────────
+                // SECTION 9 — Salary Payment Information
+                // ─────────────────────────────────────────────────────────────
+                Forms\Components\Section::make('Salary Payment Information')
+                    ->description('Daily wage rate, allowances, monthly salary structure, and bonus rate.')
+                    ->icon('heroicon-o-currency-rupee')
+                    ->columns(3)
+                    ->collapsible()
+                    ->schema([
+                        Forms\Components\TextInput::make('day_rate')
+                            ->label('Day Rate (₹)')
+                            ->numeric()
+                            ->prefix('₹')
+                            ->minValue(0)
+                            ->placeholder('e.g. 632.00')
+                            ->helperText('Daily minimum/agreed wage rate.'),
+
+                        Forms\Components\TextInput::make('hra')
+                            ->label('HRA (₹)')
+                            ->numeric()
+                            ->prefix('₹')
+                            ->default(0)
+                            ->minValue(0),
+
+                        Forms\Components\TextInput::make('site_allowance')
+                            ->label('Site Allowance (₹)')
+                            ->numeric()
+                            ->prefix('₹')
+                            ->default(0)
+                            ->minValue(0),
+
+                        Forms\Components\Select::make('monthly_payment_type')
+                            ->label('Monthly Payment Basis')
+                            ->options([
+                                'Basic' => 'Basic',
+                                'Special Basic' => 'Special Basic',
+                                'DA' => 'DA',
+                            ])
+                            ->native(false),
+
+                        Forms\Components\TextInput::make('monthly_basic')
+                            ->label('Monthly Basic (₹)')
+                            ->numeric()
+                            ->prefix('₹')
+                            ->default(0)
+                            ->minValue(0),
+
+                        Forms\Components\TextInput::make('special_basic')
+                            ->label('Special Basic (₹)')
+                            ->numeric()
+                            ->prefix('₹')
+                            ->default(0)
+                            ->minValue(0),
+
+                        Forms\Components\TextInput::make('da')
+                            ->label('Dearness Allowance — DA (₹)')
+                            ->numeric()
+                            ->prefix('₹')
+                            ->default(0)
+                            ->minValue(0),
+
+                        Forms\Components\TextInput::make('bonus_rate')
+                            ->label('Bonus Rate (%)')
+                            ->numeric()
+                            ->suffix('%')
+                            ->default(8.33)
+                            ->minValue(0)
+                            ->maxValue(100)
+                            ->helperText('Statutory default: 8.33%'),
+                    ]),
+
+                // ─────────────────────────────────────────────────────────────
+                // SECTION 10 — Leave Information
+                // ─────────────────────────────────────────────────────────────
+                Forms\Components\Section::make('Leave Information')
+                    ->description('Annual statutory leave entitlements per employee.')
+                    ->icon('heroicon-o-calendar')
+                    ->columns(3)
+                    ->collapsible()
+                    ->schema([
+                        Forms\Components\TextInput::make('pl_entitlement')
+                            ->label('Privilege Leave (PL / Year)')
+                            ->numeric()
+                            ->default(15)
+                            ->minValue(0)
+                            ->helperText('15/year (1 day per 20 working days, after 12 months service).'),
+
+                        Forms\Components\TextInput::make('cl_entitlement')
+                            ->label('Casual Leave (CL / Year)')
+                            ->numeric()
+                            ->default(7)
+                            ->minValue(0)
+                            ->helperText('7/year (1 day per 30 working days).'),
+
+                        Forms\Components\TextInput::make('sl_entitlement')
+                            ->label('Sick Leave (SL / Year)')
+                            ->numeric()
+                            ->default(7)
+                            ->minValue(0)
+                            ->helperText('7/year (1 day per 60 working days).'),
+                    ]),
+
+                // ─────────────────────────────────────────────────────────────
+                // SECTION 11 — Deduction Information
+                // ─────────────────────────────────────────────────────────────
+                Forms\Components\Section::make('Deduction Information')
+                    ->description('Monthly statutory & advance deductions applied during payroll.')
+                    ->icon('heroicon-o-minus-circle')
+                    ->columns(3)
+                    ->collapsible()
+                    ->schema([
+                        Forms\Components\Toggle::make('pf_applicable')
+                            ->label('PF Applicable')
+                            ->default(true)
+                            ->live(),
+
+                        Forms\Components\TextInput::make('pf_rate')
+                            ->label('PF Rate (%)')
+                            ->numeric()
+                            ->suffix('%')
+                            ->default(12.00)
+                            ->minValue(0)
+                            ->maxValue(100)
+                            ->disabled(fn (Get $get) => ! $get('pf_applicable'))
+                            ->dehydrated()
+                            ->helperText('Default: 12% of Basic'),
+
+                        Forms\Components\TextInput::make('advance_site_allow_deduction')
+                            ->label('Advance Site Allow Deduction (₹/mo)')
+                            ->numeric()
+                            ->prefix('₹')
+                            ->default(0)
+                            ->minValue(0),
+
+                        Forms\Components\Toggle::make('esic_applicable')
+                            ->label('ESIC Applicable')
+                            ->default(true)
+                            ->live(),
+
+                        Forms\Components\TextInput::make('esic_rate')
+                            ->label('ESIC Rate (%)')
+                            ->numeric()
+                            ->suffix('%')
+                            ->default(0.75)
+                            ->minValue(0)
+                            ->maxValue(100)
+                            ->disabled(fn (Get $get) => ! $get('esic_applicable'))
+                            ->dehydrated()
+                            ->helperText('Default: 0.75%'),
+
+                        Forms\Components\TextInput::make('ptax_amount')
+                            ->label('Professional Tax — P. Tax (₹/mo)')
+                            ->numeric()
+                            ->prefix('₹')
+                            ->default(0)
+                            ->minValue(0),
+
+                        Forms\Components\TextInput::make('glwf_amount')
+                            ->label('Society / GLWF (₹/mo)')
+                            ->numeric()
+                            ->prefix('₹')
+                            ->default(0)
+                            ->minValue(0),
+                    ]),
+
             ]);
     }
 
@@ -812,11 +1050,24 @@ class EmployeeResource extends Resource
                     ->width(40)
                     ->height(40),
 
+                Tables\Columns\TextColumn::make('employee_code')
+                    ->label('Code')
+                    ->badge()
+                    ->color('gray')
+                    ->searchable()
+                    ->sortable(),
+
                 Tables\Columns\TextColumn::make('full_name')
                     ->label('Employee Name')
                     ->searchable(['first_name', 'last_name'])
                     ->sortable(['first_name'])
                     ->weight('semibold'),
+
+                Tables\Columns\TextColumn::make('day_rate')
+                    ->label('Day Rate')
+                    ->money('INR')
+                    ->sortable()
+                    ->toggleable(),
 
                 Tables\Columns\TextColumn::make('aadhaar_number')
                     ->label('Aadhaar')

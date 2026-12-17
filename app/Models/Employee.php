@@ -16,13 +16,17 @@ class Employee extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
-        // Employment
+        // Identifiers & Employment
+        'employee_code',
+        'transaction_id',
         'aadhaar_number',
         'joined_at',
         'exited_at',
+        'reason_for_exit',
         'rejoined_at',
         'is_permanent',
         'emp_status',
+        'request_status',
 
         // Personal
         'first_name',
@@ -39,6 +43,7 @@ class Employee extends Model
         // Address
         'permanent_address',
         'present_address',
+        'same_as_permanent_address',
         'country',
         'state',
         'district',
@@ -58,6 +63,8 @@ class Employee extends Model
         'pan_number',
         'uan_number',
         'esic_number',
+        'service_book_no',
+        'lwf_number',
 
         // Bank
         'bank_name',
@@ -72,6 +79,7 @@ class Employee extends Model
 
         // Documents
         'doc_photo',
+        'doc_signature',
         'doc_aadhaar',
         'doc_aadhaar_mode',
         'doc_aadhaar_text',
@@ -85,6 +93,30 @@ class Employee extends Model
         'doc_education_certificate_mode',
         'doc_education_certificate_text',
 
+        // Salary Payment Information
+        'day_rate',
+        'hra',
+        'site_allowance',
+        'monthly_payment_type',
+        'monthly_basic',
+        'special_basic',
+        'da',
+        'bonus_rate',
+
+        // Leave Information
+        'pl_entitlement',
+        'cl_entitlement',
+        'sl_entitlement',
+
+        // Deduction Information
+        'advance_site_allow_deduction',
+        'pf_applicable',
+        'pf_rate',
+        'esic_applicable',
+        'esic_rate',
+        'ptax_amount',
+        'glwf_amount',
+
         // Site Engagement (denormalised)
         'engagement_status',
         'current_vendor_id',
@@ -95,14 +127,60 @@ class Employee extends Model
     ];
 
     protected $casts = [
-        'joined_at'              => 'date',
-        'exited_at'              => 'date',
-        'rejoined_at'            => 'date',
-        'date_of_birth'          => 'date',
-        'nominee_date_of_birth'  => 'date',
-        'is_permanent'           => 'boolean',
-        'location_manual_entry'  => 'boolean',
+        'joined_at'                    => 'date',
+        'exited_at'                    => 'date',
+        'rejoined_at'                  => 'date',
+        'date_of_birth'                => 'date',
+        'nominee_date_of_birth'        => 'date',
+        'is_permanent'                 => 'boolean',
+        'same_as_permanent_address'    => 'boolean',
+        'location_manual_entry'        => 'boolean',
+        'day_rate'                     => 'decimal:2',
+        'hra'                          => 'decimal:2',
+        'site_allowance'               => 'decimal:2',
+        'monthly_basic'                => 'decimal:2',
+        'special_basic'                => 'decimal:2',
+        'da'                           => 'decimal:2',
+        'bonus_rate'                   => 'decimal:2',
+        'pl_entitlement'               => 'integer',
+        'cl_entitlement'               => 'integer',
+        'sl_entitlement'               => 'integer',
+        'advance_site_allow_deduction' => 'decimal:2',
+        'pf_applicable'                => 'boolean',
+        'pf_rate'                      => 'decimal:2',
+        'esic_applicable'              => 'boolean',
+        'esic_rate'                    => 'decimal:2',
+        'ptax_amount'                  => 'decimal:2',
+        'glwf_amount'                  => 'decimal:2',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $employee) {
+            if (blank($employee->employee_code)) {
+                $employee->employee_code = self::generateNextEmployeeCode();
+            }
+
+            if ($employee->same_as_permanent_address && blank($employee->present_address)) {
+                $employee->present_address = $employee->permanent_address;
+            }
+        });
+    }
+
+    public static function generateNextEmployeeCode(): string
+    {
+        $maxSeq = 0;
+        self::withTrashed()
+            ->whereNotNull('employee_code')
+            ->pluck('employee_code')
+            ->each(function (string $val) use (&$maxSeq) {
+                if (preg_match('/(\d+)$/', $val, $m)) {
+                    $maxSeq = max($maxSeq, (int) $m[1]);
+                }
+            });
+
+        return 'Blown-' . ($maxSeq + 1);
+    }
 
     // ── Computed attributes ────────────────────────────────────────────────
 

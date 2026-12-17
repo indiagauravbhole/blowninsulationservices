@@ -62,9 +62,21 @@ class AdminResource extends Resource
                 ->columns(2)
                 ->schema([
                     Forms\Components\TextInput::make('admin_name')
-                        ->label('Admin Name')
+                        ->label('Company / Admin Name')
                         ->required()
                         ->maxLength(255)
+                        ->columnSpan(1),
+
+                    Forms\Components\Select::make('request_status')
+                        ->label('Request Status')
+                        ->options([
+                            'Pending' => 'Pending',
+                            'Approved' => 'Approved',
+                            'Rejected' => 'Rejected',
+                        ])
+                        ->default('Approved')
+                        ->required()
+                        ->native(false)
                         ->columnSpan(1),
 
                     Forms\Components\TextInput::make('register_office')
@@ -102,10 +114,14 @@ class AdminResource extends Resource
                         ->rules(['nullable', 'regex:/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/'])
                         ->helperText('15-character GST number. State will be auto-filled.')
                         ->live(onBlur: true)
-                        ->afterStateUpdated(function (?string $state, Set $set) {
+                        ->afterStateUpdated(function (?string $state, Set $set, Get $get) {
                             if ($state && strlen(trim($state)) >= 2) {
                                 $resolved = Admin::resolveGstState($state);
                                 $set('gst_state', $resolved ?? 'Unknown / Invalid Code');
+                                if ($resolved && blank($get('gst_address_details'))) {
+                                    $office = $get('register_office') ?: $get('office');
+                                    $set('gst_address_details', trim(($office ? "{$office}, " : '') . $resolved));
+                                }
                             } else {
                                 $set('gst_state', null);
                             }
@@ -119,6 +135,12 @@ class AdminResource extends Resource
                         ->placeholder('Will auto-fill after GST No. entry.')
                         ->helperText('Automatically resolved from the GST number.')
                         ->columnSpan(1),
+
+                    Forms\Components\Textarea::make('gst_address_details')
+                        ->label('GST Address Details')
+                        ->placeholder('Auto-fetched or registered GST address details')
+                        ->rows(2)
+                        ->columnSpanFull(),
                 ]),
 
             // ── SECTION 2 : Permanent Address ────────────────────────────────
@@ -268,6 +290,9 @@ class AdminResource extends Resource
                 ->schema([
                     // MOA
                     Forms\Components\Group::make()->schema([
+                        Forms\Components\TextInput::make('moa_number')
+                            ->label('Memorandum of Association No.')
+                            ->maxLength(100),
                         Forms\Components\ToggleButtons::make('doc_moa_mode')
                             ->label('MOA Input')
                             ->options(['file' => 'Upload File', 'text' => 'Enter Text'])
@@ -294,6 +319,9 @@ class AdminResource extends Resource
 
                     // Incorporation
                     Forms\Components\Group::make()->schema([
+                        Forms\Components\TextInput::make('incorporation_number')
+                            ->label('Certificate of Incorporation No.')
+                            ->maxLength(100),
                         Forms\Components\ToggleButtons::make('doc_incorporation_mode')
                             ->label('Incorporation Cert Input')
                             ->options(['file' => 'Upload File', 'text' => 'Enter Text'])
@@ -320,6 +348,9 @@ class AdminResource extends Resource
 
                     // PAN Card
                     Forms\Components\Group::make()->schema([
+                        Forms\Components\TextInput::make('pan_number')
+                            ->label('PAN Card No.')
+                            ->maxLength(20),
                         Forms\Components\ToggleButtons::make('doc_pan_card_mode')
                             ->label('PAN Card Input')
                             ->options(['file' => 'Upload File', 'text' => 'Enter Text'])
@@ -346,6 +377,9 @@ class AdminResource extends Resource
 
                     // PF Registration
                     Forms\Components\Group::make()->schema([
+                        Forms\Components\TextInput::make('pf_registration_number')
+                            ->label('PF Registration No.')
+                            ->maxLength(100),
                         Forms\Components\ToggleButtons::make('doc_pf_registration_mode')
                             ->label('PF Registration Input')
                             ->options(['file' => 'Upload File', 'text' => 'Enter Text'])
@@ -372,6 +406,9 @@ class AdminResource extends Resource
 
                     // ESIC Registration
                     Forms\Components\Group::make()->schema([
+                        Forms\Components\TextInput::make('esic_registration_number')
+                            ->label('ESIC Registration No.')
+                            ->maxLength(100),
                         Forms\Components\ToggleButtons::make('doc_esic_registration_mode')
                             ->label('ESIC Registration Input')
                             ->options(['file' => 'Upload File', 'text' => 'Enter Text'])
@@ -424,6 +461,9 @@ class AdminResource extends Resource
 
                     // MSME Registration
                     Forms\Components\Group::make()->schema([
+                        Forms\Components\TextInput::make('msme_registration_number')
+                            ->label('MSME Registration No.')
+                            ->maxLength(100),
                         Forms\Components\ToggleButtons::make('doc_msme_registration_mode')
                             ->label('MSME Registration Input')
                             ->options(['file' => 'Upload File', 'text' => 'Enter Text'])
@@ -450,6 +490,9 @@ class AdminResource extends Resource
 
                     // ISO Registration
                     Forms\Components\Group::make()->schema([
+                        Forms\Components\TextInput::make('iso_registration_number')
+                            ->label('ISO Registration No.')
+                            ->maxLength(100),
                         Forms\Components\ToggleButtons::make('doc_iso_registration_mode')
                             ->label('ISO Registration Input')
                             ->options(['file' => 'Upload File', 'text' => 'Enter Text'])
@@ -486,9 +529,19 @@ class AdminResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('admin_name')
-                    ->label('Admin Name')
+                    ->label('Company / Admin Name')
                     ->searchable()
                     ->sortable(),
+
+                Tables\Columns\TextColumn::make('request_status')
+                    ->label('Status')
+                    ->badge()
+                    ->color(fn (?string $state): string => match ($state) {
+                        'Approved' => 'success',
+                        'Pending' => 'warning',
+                        'Rejected' => 'danger',
+                        default => 'gray',
+                    }),
 
                 Tables\Columns\TextColumn::make('email')
                     ->label('Email')
@@ -570,13 +623,15 @@ class AdminResource extends Resource
                 ->icon('heroicon-o-information-circle')
                 ->columns(2)
                 ->schema([
-                    Infolists\Components\TextEntry::make('admin_name')->label('Admin Name'),
+                    Infolists\Components\TextEntry::make('admin_name')->label('Company / Admin Name'),
+                    Infolists\Components\TextEntry::make('request_status')->label('Request Status')->badge(),
                     Infolists\Components\TextEntry::make('register_office')->label('Register Office')->placeholder('—'),
                     Infolists\Components\TextEntry::make('office')->label('Office')->placeholder('—'),
                     Infolists\Components\TextEntry::make('contact_no')->label('Contact No.'),
                     Infolists\Components\TextEntry::make('email')->label('Email ID'),
                     Infolists\Components\TextEntry::make('gst_registration_no')->label('GST Registration No.')->placeholder('—'),
                     Infolists\Components\TextEntry::make('gst_state')->label('State (from GST)')->badge()->color('info')->placeholder('—'),
+                    Infolists\Components\TextEntry::make('gst_address_details')->label('GST Address Details')->placeholder('—')->columnSpanFull(),
                 ]),
 
             Infolists\Components\Section::make('Permanent Address')

@@ -193,6 +193,14 @@
         <td><b>Amount Billed (₹)</b></td>
         <td class="amount"><b>₹ {{ number_format($invoice->amount_billed, 2) }}</b></td>
     </tr>
+    @if($invoice->blown_gst_no || $invoice->bill_category || $invoice->bill_type)
+    <tr>
+        <td><b>Blown GST No. / State</b></td>
+        <td>{{ $invoice->blown_gst_no ?? '—' }}{{ $invoice->blown_gst_state ? " ({$invoice->blown_gst_state})" : '' }}</td>
+        <td><b>Bill Category / Type</b></td>
+        <td>{{ $invoice->bill_category ?? '—' }} / {{ $invoice->bill_type ?? '—' }}</td>
+    </tr>
+    @endif
 
     {{-- Work Order Validity --}}
     <tr>
